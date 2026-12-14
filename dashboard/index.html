@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark light">
+  <title>Intesia Fieldbook | ダッシュボード</title>
+  <link rel="icon" type="image/x-icon" sizes="16x16 32x32 48x48" href="data:image/x-icon;base64,@@ICO@@">
+  <link rel="icon" type="image/svg+xml" sizes="any" href="data:image/svg+xml;base64,@@FAVICON@@">
+  <style>@@THEME@@</style>
+  <style>@@STYLE@@</style>
+</head>
+<body>
+  <a class="skip" href="#workspace">記録に移動</a>
+  <header class="app-header">
+    <div class="brand"><span class="brand-mark" aria-hidden="true">@@MARK@@</span><span>Intesia <strong>Fieldbook</strong></span></div>
+    <nav class="view-nav" aria-label="画面" role="tablist">
+      <button id="tab-records" role="tab" aria-selected="true" aria-controls="records-view" type="button">CDR一覧</button>
+      <button id="tab-timeline" role="tab" aria-selected="false" aria-controls="timeline-view" tabindex="-1" type="button">時系列</button>
+      <button id="tab-graph" role="tab" aria-selected="false" aria-controls="graph-view" tabindex="-1" type="button">関係グラフ</button>
+    </nav>
+  </header>
+  <main class="page-shell workspace-shell" id="workspace">
+    <section class="summary" aria-labelledby="project">
+      <div><div class="kicker">案件の決定記録</div><h1 id="project"></h1><p id="snapshot"></p></div>
+      <dl class="metrics" id="metrics" aria-label="案件全体の件数"></dl>
+    </section>
+    <form id="filters" class="filters" aria-label="表示するCDR">
+      <label class="search">検索 <input id="query" type="search" placeholder="件名・意図・出典を検索"></label>
+      <label>分類 <select id="subtype"><option value="">すべて</option><option>ADR</option><option>BDR</option><option>DDR</option><option value="-">分類なし</option></select></label>
+      <label>状態 <select id="status"><option value="">すべて</option><option value="current">現行</option><option value="past">後継あり</option></select></label>
+      <fieldset class="period"><legend>記録日の期間</legend>
+        <label>開始日 <input id="date-from" type="date"></label>
+        <label>終了日 <input id="date-to" type="date"></label>
+      </fieldset>
+      <button id="reset" type="reset">絞り込みを解除</button>
+      <output id="result-count" aria-live="polite"></output>
+      <button id="export-cdr" type="button" aria-describedby="export-scope" disabled>表示中をZIPで保存</button>
+      <span id="export-scope" class="visually-hidden">絞り込みに一致するCDRを全ページ分保存します。</span>
+      <p id="export-message" role="status" hidden></p>
+      <p id="period-error" role="alert" hidden>終了日は開始日以降を指定してください。</p>
+    </form>
+    <div class="workbench">
+      <div class="views">
+        <section class="panel" id="records-view" role="tabpanel" aria-labelledby="tab-records">
+          <div class="panel-head"><h2>CDR一覧</h2><span>新しい順</span></div>
+          <div id="record-list" class="panel-scroll"></div>
+          <nav class="pagination" aria-label="CDR一覧のページ">
+            <label>1ページの件数 <select id="page-size"><option>5</option><option>10</option><option>20</option><option>50</option></select></label>
+            <div class="page-actions">
+              <button id="prev-page" type="button">前へ</button>
+              <output id="page-status" aria-live="polite"></output>
+              <button id="next-page" type="button">次へ</button>
+            </div>
+          </nav>
+        </section>
+        <section class="panel" id="timeline-view" role="tabpanel" aria-labelledby="tab-timeline" hidden>
+          <div class="panel-head"><h2>記録の時系列</h2><span>記録日時順</span></div>
+          <div class="timeline-tools">
+            <div class="segmented" role="group" aria-label="時系列の表示形式">
+              <button type="button" data-timeline-mode="vertical" aria-pressed="true">縦型Gitログ</button>
+              <button type="button" data-timeline-mode="horizontal" aria-pressed="false">横型タイムライン</button>
+              <button type="button" data-timeline-mode="dual" aria-pressed="false">判断と意図の二段</button>
+            </div>
+            <button id="timeline-motion" type="button" aria-pressed="true">光の流れ</button>
+          </div>
+          <ul class="legend timeline-legend" aria-label="時系列の凡例">
+            <li><i class="timeline-key-successor"></i>後継</li>
+            <li><i class="timeline-key-inherits"></i>引継ぎ</li>
+            <li data-dual-legend hidden><i class="timeline-key-intent"></i>所属する意図</li>
+            <li data-dual-legend hidden><i class="timeline-key-shared"></i>出典の共有</li>
+          </ul>
+          <div id="timeline" class="panel-scroll" tabindex="0" aria-label="時系列グラフ"></div>
+          <section class="timeline-drawer" id="timeline-drawer" aria-labelledby="timeline-detail-heading" hidden>
+            <div class="panel-head"><h3 id="timeline-detail-heading">選択項目の詳細</h3><button type="button" id="timeline-close">詳細を閉じる</button></div>
+            <div id="timeline-detail" class="panel-scroll" tabindex="0" aria-label="判断・意図・出典"></div>
+          </section>
+        </section>
+        <section class="panel graph-panel" id="graph-view" role="tabpanel" aria-labelledby="tab-graph" hidden>
+          <div class="panel-head"><h2>Intesia関係グラフ</h2><span id="graph-count"></span></div>
+          <div class="graph-controls">
+            <div class="segmented" aria-label="表示モード" role="group">
+              <button type="button" id="mode-2d" aria-pressed="true">2D</button>
+              <button type="button" id="mode-3d" aria-pressed="false">3D</button>
+            </div>
+            <label>拡大 <input id="zoom" type="range" min="0.7" max="2.5" step="0.1" value="1"></label>
+            <label id="rotation-control" hidden>回転 <input id="rotation" type="range" min="-180" max="180" value="25"></label>
+            <button type="button" id="graph-reset">視点を戻す</button>
+            <button type="button" id="motion" aria-pressed="true">アニメーション</button>
+          </div>
+          <ul class="legend" aria-label="グラフの凡例">
+            <li><i class="key-cdr"></i>CDR</li><li><i class="key-intent"></i>意図</li><li><i class="key-own"></i>意図を含む</li>
+            <li><i class="key-flow"></i>後継 →</li><li><i class="key-inherits"></i>引継ぎ →</li><li><i class="key-source"></i>出典の共有</li>
+          </ul>
+          <div id="graph-stage">
+            <svg id="graph" viewBox="0 0 960 590" role="group" aria-label="CDRと意図の関係図"></svg>
+            <p id="graph-empty" class="empty" hidden>該当するCDRがありません。</p>
+          </div>
+          <p class="graph-caption">線の太さと光は共有出典の件数。ノードの光は表示中の直接のつながり先の数。</p>
+        </section>
+      </div>
+      <aside class="panel inspector" aria-labelledby="detail-label">
+        <div class="panel-head"><h2 id="detail-label">詳細</h2><span id="detail-kind"></span></div>
+        <div class="panel-scroll" id="detail" tabindex="0" aria-label="選択項目の詳細"></div>
+      </aside>
+    </div>
+  </main>
+  <noscript>ダッシュボードの表示にはブラウザのJavaScriptを有効にしてください。</noscript>
+  <script type="application/json" id="fieldbook-data">@@DATA@@</script>
+  <script type="application/json" id="archify-sequence">@@ARCHIFY@@</script>
+  <script type="application/json" id="cdr-import-guide">@@IMPORT@@</script>
+  <script>@@PALETTES@@</script>
+  <script>@@TIMELINE@@</script>
+  <script>@@EXPORT@@</script>
+  <script>@@UI@@</script>
+</body>
+</html>

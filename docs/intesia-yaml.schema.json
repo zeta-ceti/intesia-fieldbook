@@ -1,0 +1,43 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Fieldbook CDR Intesia",
+  "description": "CDR本文にあるIntesia YAMLブロックを読み取ったデータの構造。",
+  "type": "object",
+  "required": ["intents"],
+  "additionalProperties": false,
+  "properties": {
+    "intents": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["id", "intent"],
+        "additionalProperties": false,
+        "properties": {
+          "id": {"type": "string", "minLength": 1, "description": "Fieldbookが発行する意図ID。"},
+          "intent": {"$ref": "#/$defs/excerpt", "description": "実現・維持したい状態を示す原文。"},
+          "actor": {"$ref": "#/$defs/excerpt", "description": "意図の主体。"},
+          "expected_result": {"$ref": "#/$defs/excerpt", "description": "期待する結果。"},
+          "context": {"$ref": "#/$defs/context"}
+        }
+      }
+    }
+  },
+  "$defs": {
+    "excerpt": {"type": "string", "minLength": 1},
+    "context": {
+      "type": "object",
+      "description": "意図ごとの5W1H。原文で裏づけられる項目だけを記録し、全項目が不明ならcontextも省く。",
+      "minProperties": 1,
+      "additionalProperties": false,
+      "properties": {
+        "who": {"$ref": "#/$defs/excerpt", "description": "関係者・対象者。"},
+        "what": {"$ref": "#/$defs/excerpt", "description": "意図が対象とするもの・行為。"},
+        "when": {"$ref": "#/$defs/excerpt", "description": "時点・期間、または発動・適用の条件。"},
+        "where": {"$ref": "#/$defs/excerpt", "description": "場所・空間的範囲。"},
+        "why": {"$ref": "#/$defs/excerpt", "description": "その意図を持つ背景・理由。"},
+        "how": {"$ref": "#/$defs/excerpt", "description": "実現・維持の方法。"}
+      }
+    }
+  }
+}

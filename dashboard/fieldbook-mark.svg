@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="512" height="512">
+<title>Intesia Fieldbook — 星の連なり・八芒星</title>
+<defs>
+  <linearGradient id="bg" x2=".3" y2="1"><stop stop-color="#292A36"/><stop offset=".5" stop-color="#1D1F2C"/><stop offset="1" stop-color="#141723"/></linearGradient>
+  <linearGradient id="gold" gradientUnits="userSpaceOnUse" x1="12" y1="9" x2="78" y2="86"><stop stop-color="#FFE6AC"/><stop offset=".5" stop-color="#D3A560"/><stop offset="1" stop-color="#FFDF99"/></linearGradient>
+</defs>
+<rect width="100" height="100" rx="18" fill="url(#bg)"/>
+<g fill="none" stroke="url(#gold)" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M13 73A44 44 0 0 1 42 7M93 41A44 44 0 0 1 56 94" stroke-width="1.5" stroke="#838498"/>
+  <path d="M18 71A38 38 0 0 0 88 51M13 58A38 38 0 0 1 46 12" stroke-width="3.2" stroke="url(#gold)"/>
+  <path d="M29 69A28 28 0 0 1 26 35M77 45A28 28 0 0 1 43 77" stroke-width="1.7" stroke="url(#gold)"/>
+  <path transform="translate(54 11) rotate(0) scale(5)" d="M0.0000 -1.0000L0.1225 -0.2956L0.4596 -0.4596L0.2956 -0.1225L1.0000 -0.0000L0.2956 0.1225L0.4596 0.4596L0.1225 0.2956L0.0000 1.0000L-0.1225 0.2956L-0.4596 0.4596L-0.2956 0.1225L-1.0000 0.0000L-0.2956 -0.1225L-0.4596 -0.4596L-0.1225 -0.2956Z" fill="#FFE1A0" stroke="none"/>
+  <path transform="translate(70 15) rotate(0) scale(7.6)" d="M0.0000 -1.0000L0.1225 -0.2956L0.4596 -0.4596L0.2956 -0.1225L1.0000 -0.0000L0.2956 0.1225L0.4596 0.4596L0.1225 0.2956L0.0000 1.0000L-0.1225 0.2956L-0.4596 0.4596L-0.2956 0.1225L-1.0000 0.0000L-0.2956 -0.1225L-0.4596 -0.4596L-0.1225 -0.2956Z" fill="#FFE1A0" stroke="none"/>
+  <path transform="translate(84 29) rotate(0) scale(12.5)" d="M0.0000 -1.0000L0.1225 -0.2956L0.4596 -0.4596L0.2956 -0.1225L1.0000 -0.0000L0.2956 0.1225L0.4596 0.4596L0.1225 0.2956L0.0000 1.0000L-0.1225 0.2956L-0.4596 0.4596L-0.2956 0.1225L-1.0000 0.0000L-0.2956 -0.1225L-0.4596 -0.4596L-0.1225 -0.2956Z" fill="#FFE1A0" stroke="none"/>
+</g>
+<g transform="translate(50 55) scale(0.78)" fill="#FFEDE1">
+  <path d="M-16 -19 Q-5 -19 5 -23 L6 -22 L5 7 C5 16 6 17 17 18 L17 20 L-17 20 L-17 18 C-8 17 -6 16 -6 9 L-6 -7 Q-6 -16 -16 -16 Z"/>
+  <circle cy="-35" r="6.5"/>
+</g>
+</svg>

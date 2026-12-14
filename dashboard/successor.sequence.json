@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "diagram_type": "sequence",
+  "meta": {
+    "title": "CDRの後継関係",
+    "output": "dashboard/successor.sequence.html",
+    "viewBox": [720, 480],
+    "column_fit": "spread",
+    "animation": "trace"
+  },
+  "participants": [
+    {"id": "previous", "type": "frontend", "label": "旧CDR"},
+    {"id": "current", "type": "backend", "label": "後継CDR"}
+  ],
+  "messages": [
+    {"id": "successor", "from": "previous", "to": "current", "y": 175, "label": "判断を更新", "variant": "emphasis"}
+  ]
+}

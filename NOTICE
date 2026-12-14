@@ -1,0 +1,15 @@
+Intesia Fieldbook
+
+Fieldbook's original source, documentation, and icon are available under
+Apache-2.0 (see LICENSE).
+
+The bundled Archify viewer retains its upstream license and notices.
+See dashboard/Archify.LICENSE, dashboard/Archify.LICENSE-MIT,
+dashboard/Archify.NOTICE, and dashboard/Archify.THIRD_PARTY_NOTICES.md.
+The viewer embeds JetBrains Mono font subsets under the SIL Open Font
+License 1.1. See dashboard/JetBrainsMono-OFL.txt and the license embedded in the viewer HTML.
+
+Fieldbook changes to the Archify 3.2.0 sequence export:
+Blank-line indentation was trimmed. During dashboard generation Fieldbook
+adds its own embedding adapter. The dashboard adjusts the labels for the
+selected relationship. Upstream notices and font licensing remain embedded.
