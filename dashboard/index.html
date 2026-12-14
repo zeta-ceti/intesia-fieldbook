@@ -21,8 +21,14 @@
     </nav>
   </header>
   <main class="page-shell workspace-shell" id="workspace">
-    <section class="summary" aria-labelledby="project">
+    <section class="summary display-heading" aria-labelledby="project">
       <div><div class="kicker">案件の決定記録</div><h1 id="project"></h1><p id="snapshot"></p></div>
+      <div class="display-settings display-settings-options" role="group" aria-label="表示設定">
+        <strong class="settings-title">表示設定</strong>
+        <label class="theme-picker">基調色<select aria-label="基調色" disabled><option>グラファイト</option></select></label>
+        <div class="display-settings-field"><label for="finish">演出</label><select id="finish" data-default-finish><option value="quiet">抑制</option><option value="cyber">サイバー</option></select></div>
+        <div class="display-settings-field"><span id="edition-label">表示版</span><div class="design-edition" role="group" aria-labelledby="edition-label"><button type="button" disabled>通常版</button><button type="button" disabled>色の細枠版</button></div></div>
+      </div>
       <dl class="metrics" id="metrics" aria-label="案件全体の件数"></dl>
     </section>
     <form id="filters" class="filters" aria-label="表示するCDR">

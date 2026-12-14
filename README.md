@@ -14,6 +14,10 @@
 
 GitHub の **Code → Download ZIP** から取得し、D: 上に展開してください。`fieldbook_cdr.py` があるフォルダが配布ルートです。隠しフォルダの `.agents/` も含めて配置し、[利用ガイド](docs/user-guide.html) の「最初の設定と記録」に進んでください。
 
+## 案件内で使う
+
+配布版の `init` でスキルと実行資材を案件内へコピーします。以降は案件の `.fieldbook/runtime/fieldbook_cdr.py` を使います。ターミナルの利用が制限されていても、ファイル編集が許可されていれば未検証の入力を残せます。[診断・検証・更新・撤去の手順](docs/user-guide.md) を参照してください。
+
 ## ライセンスと同梱資材
 
 Fieldbook独自のコード、文書、紋章は [Apache License 2.0](LICENSE) で提供します。[NOTICE](NOTICE) に同梱資材と変更点を記載しています。Pythonは標準ライブラリを使用し、処理系は同梱していません。

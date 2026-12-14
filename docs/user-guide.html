@@ -2412,6 +2412,14 @@ details.display-settings > summary { cursor: pointer; padding: .35rem .5rem; fon
     .result strong { color: var(--text); }
     code { font-family: Consolas, "Yu Gothic UI", monospace; overflow-wrap: anywhere; }
     pre { overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; margin: .65rem 0; padding: .75rem 1rem; border-radius: 8px; background: var(--panel); font-size: .94rem; }
+    .snippet { margin: 1rem 0; border-radius: 8px; background: var(--panel); }
+    .snippet pre { margin: 0; }
+    .snippet[data-chat] code { font-family: inherit; font-size: 1rem; font-weight: 600; line-height: 1.8; }
+    .copy-bar { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem; padding: .5rem 1rem; border-bottom: 1px solid var(--line); font-size: .9rem; color: var(--muted); }
+    .copy-bar strong { margin-right: auto; color: var(--accent); }
+    .copy-bar button { font: inherit; color: var(--text); background: var(--color-bg); border: 1px solid var(--color-border-control); border-radius: 6px; padding: .35rem .75rem; cursor: pointer; }
+    .copy-bar button:hover { background: var(--color-key-bg); }
+    @media print { .copy-bar { display: none; } }
     aside { margin-top: 1.15rem; border-top: 1px solid var(--line); padding-top: .75rem; }
     aside h3 { color: var(--accent); }
     footer { border-top: 1px solid var(--line); padding-block: 1.3rem 2.5rem; }
@@ -2476,7 +2484,7 @@ details.display-settings > summary { cursor: pointer; padding: .35rem .5rem; fon
       <aside>
         <h3>ここで使う「対話エージェント」とは？</h3>
         <p>たとえば、パソコンで作業フォルダを開いて使う <strong>Codex</strong> がその一例です。チャットで依頼すると、許可された範囲で、そのフォルダのファイルを読んだり、パソコン上でプログラムを動かしたりできるAIを指します。</p>
-        <p>Fieldbookを使うには、AIが作業の指示書（<code>AGENTS.md</code>）を読み、そこに書かれた記録手順に従ってPythonを実行できる必要があります。チャットの相手がパソコンのファイルにアクセスできない場合は、この方法で保存できません。</p>
+        <p>AIは案件の指示書（<code>AGENTS.md</code>）を読みます。Pythonの実行が許可されていれば、その場で引用を照合して保存します。ファイル編集だけが許可されている場合は、未検証の入力を残し、後から照合できます。編集も許可されていない場合は未保存です。</p>
       </aside>
     </section>
 
@@ -2506,27 +2514,31 @@ details.display-settings > summary { cursor: pointer; padding: .35rem .5rem; fon
 
     <section id="start">
       <h2>最初の設定と記録</h2>
-      <p>Windowsで、配布ZIPを展開します。スタートメニューで「PowerShell」を検索して開き、<code>python --version</code> と入力して Enter を押します。<strong>Python 3.10 以上</strong>のバージョンが表示されたら準備完了です。Pythonが見つからない場合は、先にインストールしてください。</p>
+      <p>Windowsで配布ZIPを展開します。スタートメニューで「PowerShell」を検索して開き、次のコマンドを貼り付けて Enter を押します。</p>
+      <pre><code>python --version</code></pre>
+      <p><strong>Python 3.10 以上</strong>のバージョンが表示されたら準備完了です。Pythonが見つからない場合は、先にインストールしてください。</p>
       <h3>本体の置き場所と、記録を残す場所を選ぶ</h3>
       <p>以下のパスは例です。<strong>Dドライブ内でフォルダ名や階層は自由に決められます。</strong>現行版ではリンクを経由せず、実際にファイルが置かれているフォルダを指定してください。ここでは、一つの仕事に使う作業フォルダを「案件フォルダ」と呼びます。</p>
       <div class="paths">
-        <div><strong>本体の置き場所（例）</strong><code>D:/Apps/Intesia-Fieldbook/</code>└ <code>fieldbook_cdr.py</code><p>ZIPを展開した中にある、このファイルの場所を <code>$fieldbook</code> に指定します。</p></div>
+        <div><strong>導入元（例）</strong><code>D:/Apps/Intesia-Fieldbook/</code>└ <code>fieldbook_cdr.py</code><p>ZIPを展開した中にある、このファイルの場所を <code>$installer</code> に指定します。</p></div>
         <div><strong>案件フォルダ（例）</strong><code>D:/Projects/example/</code>└ <code>.fieldbook/</code>（設定時に作成）<p>普段の作業場所を <code>$project</code> に指定します。初めて試すなら空のフォルダを用意します。</p></div>
       </div>
       <ol class="steps">
         <li>
           <h3>案件でFieldbookを有効にする</h3>
-          <p>案件ごとに一度、AIが読む指示書を用意します。次の最初の2行で、引用符の中を実際の場所に置き換えます。3行を順にPowerShellで実行し、このウィンドウは開いておきます。</p>
-          <pre><code>$fieldbook = 'D:/Apps/Intesia-Fieldbook/fieldbook_cdr.py'
+          <p>案件ごとに一度、AIが読む指示書を用意します。次の最初の2行で、引用符の中を実際の場所に置き換えます。以下を順にPowerShellで実行し、このウィンドウは開いておきます。</p>
+          <pre><code>$installer = 'D:/Apps/Intesia-Fieldbook/fieldbook_cdr.py'
 $project = 'D:/Projects/example'
-python -B -X utf8 $fieldbook --project $project init</code></pre>
-          <p class="result"><strong>期待する結果</strong>　PowerShellに <code>"status": "enabled"</code> と表示されます。案件の中に <code>.fieldbook/</code> が作られ、<code>AGENTS.md</code> に対話AIが読む案内が追加されます。</p>
+python -B -X utf8 $installer --project $project init
+$fieldbook = Join-Path $project '.fieldbook/runtime/fieldbook_cdr.py'
+python -B -X utf8 $fieldbook --project $project doctor</code></pre>
+          <p class="result"><strong>期待する結果</strong>　導入時に <code>enabled</code>、診断時に <code>ok</code> と表示されます。案件の中に <code>.fieldbook/</code> が作られ、<code>AGENTS.md</code> に対話AIが読む案内が追加されます。</p>
           <p><a href="#folders" id="show-initial-tree">初期設定後のフォルダ構成を見る</a></p>
         </li>
         <li>
           <h3>対象の案件を開いて新しい会話を始める</h3>
           <p>Codexなどで、<code>$project</code> に指定したフォルダを開きます。新しいチャットで、次のように頼んでみてください。</p>
-          <blockquote class="example">この案件のAGENTS.mdと、そこにあるFieldbookの案内を読んで、記録がどこに保存されるか教えてください。</blockquote>
+          <pre data-chat><code>この案件のAGENTS.mdと、そこにあるFieldbookの案内を読んで、記録がどこに保存されるか教えてください。</code></pre>
           <p class="result"><strong>期待する状態</strong>　AIが指示書を読み、先ほど選んだ案件の中にある <code>.fieldbook/</code> を案内します。違う場所が表示されたら、開いたフォルダを確認します。</p>
         </li>
         <li>
@@ -2539,7 +2551,7 @@ python -B -X utf8 $fieldbook --project $project init</code></pre>
 
     <section id="folders">
       <h2>案件にどんなファイルができる？</h2>
-      <p>エクスプローラーで、<code>$project</code> に指定した案件フォルダを開いてください。最初に確認するのは、AIへの指示書 <code>AGENTS.md</code> と、記録をまとめる <code>.fieldbook/</code> の2つです。Fieldbook本体は展開した場所に置いたまま使います。</p>
+      <p>エクスプローラーで、<code>$project</code> に指定した案件フォルダを開いてください。最初に確認するのは、AIへの指示書 <code>AGENTS.md</code> と、記録をまとめる <code>.fieldbook/</code> の2つです。スキルと実行資材も案件内にコピーされ、普段は導入元を参照しません。Python本体はPCに必要です。</p>
       <figure class="project-tree">
         <div class="tree-controls" role="group" aria-label="フォルダ構成を表示する時点" hidden>
           <button type="button" data-stage="1">初期設定直後</button>
@@ -2551,8 +2563,12 @@ python -B -X utf8 $fieldbook --project $project init</code></pre>
           <strong><code>D:/Projects/example/</code>　案件フォルダの例</strong>
           <ul>
             <li><div class="entry"><code>AGENTS.md</code><span>AIが最初に読む指示書。すでにある場合は元の文章を残して、Fieldbookの案内を追記します。</span></div></li>
+            <li><div class="entry"><code>.agents/skills/fieldbook/SKILL.md</code><span>案件専用の記録手順です。</span></div></li>
             <li><div class="entry"><code>.fieldbook/</code><span>この案件の記録と設定をまとめるフォルダです。</span></div>
               <ul>
+                <li><div class="entry"><code>runtime/</code><span>案件内で使うCLI、ガイド、画面、ライセンスです。</span></div></li>
+                <li><div class="entry"><code>install.json</code><span>更新時に編集済みの資材を保護するための照合情報です。</span></div></li>
+                <li><div class="entry"><code>.pending/</code><span>ファイル編集だけが可能なときに残す未検証の入力です。</span></div></li>
                 <li><div class="entry"><code>decisions/</code><span>確定した判断の保存先。初期設定直後は空です。</span></div>
                   <ul><li data-from="2"><div class="entry"><code>cdr-….md</code><span><span class="added">記録時</span>決定記録（CDR）1件分。判断・意図・根拠の発言を読み返せます。</span></div></li></ul>
                 </li>
@@ -2576,7 +2592,7 @@ python -B -X utf8 $fieldbook --project $project init</code></pre>
         const controls = tree.querySelector('.tree-controls');
         const stages = controls.querySelectorAll('button');
         const messages = {
-          1: '初期設定で、2つの空の保存先と管理用ファイルができます。',
+          1: '初期設定で、スキル・実行資材・記録の保存先ができます。',
           2: '話題ごとに、決定記録または確認待ちメモが対応するフォルダに増えます。',
           3: '一覧を生成すると、.fieldbook の直下に dashboard.html が加わります。'
         };
@@ -2601,10 +2617,30 @@ python -B -X utf8 $fieldbook --project $project init</code></pre>
     <section id="review">
       <h2>読み返す・共有する</h2>
       <p>1件だけなら <code>.fieldbook/decisions/</code> のMarkdownを開きます。複数の記録を探したり、判断がどう変わったかたどったりするときは、案件のダッシュボードを使います。</p>
+      <h3>ターミナルが使えないとき</h3>
+      <p>初回の導入はPythonを実行できる環境で行います。導入後、ファイル編集が許可されていれば、AIが案件の <code>.fieldbook/.pending/</code> に未検証のMarkdownを残せます。これはまだCDRやメモの一覧に表示されません。</p>
+      <p>実行できるようになったら、案件を開いて対話を続けてください。Fieldbookの手順を読んだAIが対話開始時や次の記録・閲覧の前に未検証分を確認し、本人の元発言と照合できた分を取り込みます。判断や意図が不足する場合は確認待ちメモになります。元発言が読めない、記録が競合するなどの場合にだけ、必要な確認を求めます。</p>
+      <details>
+        <summary>自分で未検証分を確認したい場合</summary>
+        <p>設定時と同じPowerShellで次を実行します。この操作で記録は変わりません。</p>
+        <pre><code>python -B -X utf8 $fieldbook --project $project validate</code></pre>
+        <p class="result"><strong>ここで完了する場合</strong>　<code>"status": "ok"</code> で <code>"drafts": []</code> なら追加操作は不要です。<code>"checked": 2</code> は保存済みの2件を検査したという意味です。</p>
+        <p>未検証分がある場合は、本人の元発言と照合してください。自分で取り込むときだけ、該当する <code>apply_command</code> の値を同じPowerShellで実行します。実際のファイル名はコマンドに含まれています。</p>
+        <p><code>replayed: true</code> は同じIDの記録がある状態です。<code>problems</code> に問題があれば該当箇所を確認してください。検証後に入力を変更した場合は再検証します。</p>
+      </details>
+      <h3>再インストールで既存ファイルが見つかったら</h3>
+      <p>配布版から <code>init</code> を再実行します。スキルだけが残っていても、配布版と一致すれば再利用し、確認済みの標準スキルは必要に応じて更新します。結果の <code>recovery</code> で再利用（<code>reused</code>）と更新（<code>updated</code>）を確認できます。</p>
+      <p>上書きせずに停止した場合は、表示されたファイルの内容を確認し、競合した資材だけを案件外に退避してから <code>init</code> を再実行します。最後に <code>doctor</code> で確認します。</p>
+      <p><strong>記録が入った <code>.fieldbook/</code> 全体は削除しないでください。</strong>再インストールしても削除済みの記録は戻りません。</p>
+      <h3>診断・更新・撤去</h3>
+      <p>必要なファイルが揃っているかを調べるには、案件のCLIで <code>doctor</code> を実行します。更新するときは、新しい配布版のCLIで <code>update</code> を実行します。案件のCLIから <code>uninstall</code> を実行しても記録は残ります。<a href="user-guide.md">詳細な手順を読む</a></p>
       <h3>ダッシュボードを開く</h3>
-      <p>ダッシュボードは、記録をまとめて読めるページです。案件を開いたチャットで「この案件のFieldbookのダッシュボードを作って、保存先を教えてください」と頼み、案内されたHTMLファイルをブラウザで開けます。</p>
+      <p>ダッシュボードは、記録をまとめて読めるページです。案件を開いたチャットに、次の依頼文を貼り付けて送信します。</p>
+      <pre data-chat><code>この案件のFieldbookのダッシュボードを作って、保存先を教えてください</code></pre>
+      <p>案内されたHTMLファイルをブラウザで開きます。記録を追加・更新したら、同じ依頼文で作り直せます。</p>
+      <p>画面上部の「表示設定」で、基調色、背景の演出、表示版を変更できます。検索条件や選択中の記録はそのままです。</p>
       <h3>自分でPowerShellから開く場合</h3>
-      <p>設定時と同じPowerShellで実行します。別のウィンドウを使うときは、上の手順の2つのパスを設定し直します。</p>
+      <p>設定時と同じPowerShellで実行します。別のウィンドウを使うときは、初期設定の <code>$project</code> と <code>$fieldbook</code> を設定し直します。</p>
       <pre><code>python -B -X utf8 $fieldbook --project $project dashboard
 Start-Process (Join-Path $project '.fieldbook/dashboard.html')</code></pre>
       <p class="result"><strong>期待する結果</strong>　ブラウザで案件の <code>dashboard.html</code> が開きます。その時点のCDRを取り込むので、記録を追加・更新したら同じコマンドで再生成します。</p>
@@ -2627,5 +2663,39 @@ Start-Process (Join-Path $project '.fieldbook/dashboard.html')</code></pre>
   <footer class="shell">
     <a href="#top">ページの先頭へ</a>　<a href="user-guide.md">詳しい導入・運用ガイド（Markdown）</a>
   </footer>
+  <script>
+    for (const pre of document.querySelectorAll('main pre')) {
+      const code = pre.querySelector('code');
+      const chat = pre.hasAttribute('data-chat');
+      const box = document.createElement('div');
+      box.className = 'snippet';
+      box.toggleAttribute('data-chat', chat);
+      const bar = document.createElement('div');
+      bar.className = 'copy-bar';
+      const label = document.createElement('strong');
+      label.textContent = chat ? 'チャットへの依頼文' : 'PowerShell';
+      const status = document.createElement('span');
+      status.setAttribute('role', 'status');
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.textContent = chat ? '依頼文をコピー' : 'コマンドをコピー';
+      let timer;
+      button.addEventListener('click', async () => {
+        clearTimeout(timer);
+        status.textContent = '';
+        try {
+          await navigator.clipboard.writeText(code.textContent);
+          status.textContent = 'コピーしました';
+          timer = setTimeout(() => { status.textContent = ''; }, 2500);
+        } catch {
+          window.getSelection().selectAllChildren(code);
+          status.textContent = '選択した部分を Ctrl+C でコピーしてください';
+        }
+      });
+      pre.before(box);
+      bar.append(label, status, button);
+      box.append(bar, pre);
+    }
+  </script>
 </body>
 </html>

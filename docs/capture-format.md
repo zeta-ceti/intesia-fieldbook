@@ -67,9 +67,32 @@
 
 ## PowerShellで渡す
 
-通常は対話を担当するAIが実行します。
+通常は対話を担当するAIが実行します。`$project` は対象案件のルートです。
 
 ```powershell
 $OutputEncoding = [System.Text.UTF8Encoding]::new($false)
+$fieldbook = Join-Path $project '.fieldbook/runtime/fieldbook_cdr.py'
 $json | python -B -X utf8 $fieldbook --project $project capture
 ```
+
+## 未検証Markdown
+
+ターミナルを使えず、案件内への記録とファイル編集は許可されている場合に使います。導入済み案件の `.fieldbook/.pending/` に、UTF-8で1件ずつ保存します。以下は入力例です。初期設定ではこのファイルは作られません。拡張子の前は半角英小文字・数字・ハイフンの計1〜100文字で、先頭は英数字です。見出し・空行・JSONブロックの順で、JSONは通常の capture と同じ形式です。
+
+~~~~markdown
+# Fieldbook 未検証
+
+```json
+{
+  "topic": "release-check",
+  "title": "復元テストを公開条件とする",
+  "summary": "復元テストに通った版を公開する。",
+  "outcome": "adopted",
+  "turns": [{"ref":"trial/3","actor":"human","text":"復元テストを公開条件にします。旧形式を読めるようにしたいです。"}],
+  "decision": {"ref":"trial/3","quote":"復元テストを公開条件にします。"},
+  "intents": [{"intent":{"ref":"trial/3","quote":"旧形式を読めるようにしたいです。"}}]
+}
+```
+~~~~
+
+`validate` はプレビューです。`status: ok` で `drafts: []` なら追加操作はありません。取り込み可能な項目の `apply_command` は実際のファイル名と入力のSHA-256を含みます。本人の元発言を照合してから使用してください。検証後に内容が変わった場合は再検証が必要です。新規保存が成功したときだけ入力を除去します。再送（`replayed: true`）や検証失敗時は既存記録と入力を残します。

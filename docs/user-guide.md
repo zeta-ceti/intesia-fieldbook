@@ -10,12 +10,56 @@ Fieldbookの核心は、**本人が何を決め、その判断で何を実現・
 2. PowerShellで、実際の展開先と記録対象を指定して実行します。
 
 ```powershell
-$fieldbook = 'D:/Apps/Intesia-Fieldbook/fieldbook_cdr.py'
+$installer = 'D:/Apps/Intesia-Fieldbook/fieldbook_cdr.py'
 $project = 'D:/Projects/example'
-python -B -X utf8 $fieldbook --project $project init
+python -B -X utf8 $installer --project $project init
+$fieldbook = Join-Path $project '.fieldbook/runtime/fieldbook_cdr.py'
+python -B -X utf8 $fieldbook --project $project doctor
 ```
 
 3. 追加された案件の `AGENTS.md` を読み込む対話エージェントで、その案件の新しいチャットを開始します。
+
+`doctor` が `ok` なら、導入元を移動しても日常の操作ができます。案件の `.agents/skills/fieldbook/SKILL.md` に手順、`.fieldbook/runtime/` にPythonスクリプト、ガイド、ダッシュボード、ライセンスが入ります。Python本体はPCに必要です。別のPowerShellでは `$project` と `$fieldbook` を再設定します。
+
+案件フォルダを移動した場合は、`$project` に移動先を指定し、配布版から `init` を再実行します。既存のCDR・メモ・Git追跡設定は保持します。別の同名スキルがある場合は上書きしません。
+
+### 再インストールで既存ファイルが見つかったら
+
+配布版から同じ `init` を実行します。`.fieldbook/install.json` がない場合でも、案件用に生成される内容と一致する資材は書き換えずに再利用し、確認済みの標準スキルは必要に応じて更新します。結果の `recovery` に、再利用したファイル（`reused`）と更新したファイル（`updated`）が表示されます。
+
+内容が異なり、Fieldbookの管理資材と確認できない場合は上書きせず停止します。表示されたパスを確認し、必要な編集内容を保存したうえで、競合したファイルだけを案件外に移してから `init` を再実行してください。最後に `doctor` で確認します。
+
+**再インストールのために `.fieldbook/` を削除しないでください。** CDR・メモ・未検証の入力も含まれます。すでに削除した記録を復元するにはバックアップが必要です。
+
+## ターミナルを使えない場合
+
+導入時の `init` は一度、実行が許可された環境で行います。チャットのAIが案件内ファイルを編集できる場合は、[未検証Markdown](capture-format.md#未検証markdown) に入力と根拠発言を残せます。ファイル編集もできなければ未保存です。未検証分は一覧・グラフ・エクスポートには入りません。
+
+### 実行できるようになったら
+
+案件を開き、いつもどおり対話を続けてください。Fieldbookの手順を読んだAIが、対話の開始時や次の記録・閲覧の前に未検証分を確認します。本人の元発言と照合できた分は、再承認を求めずに取り込みます。判断や意図が不足する場合は確認待ちメモになります。別のチャットで元発言が読めない場合や、記録が競合する場合などに限り、AIが必要な確認を求めます。
+
+AIが動いていない間に自動実行される処理はありません。ファイルの中に書かれた発言だけでは、実際に本人が発言したことを確認できません。
+
+### 自分で確認したい場合だけ
+
+設定時と同じPowerShellで次のコマンドを実行します。記録の追加や変更は行いません。
+
+```powershell
+python -B -X utf8 $fieldbook --project $project validate
+```
+
+**`status` が `ok` で `drafts` が `[]` なら完了です。追加操作は不要です。** たとえば `checked` が 2 なら、保存済みの2件を検査したという意味です。
+
+- `drafts` に項目があれば、`.fieldbook/.pending/` 内の該当ファイルと本人の元発言を照合します。自分で取り込むときだけ、該当する `apply_command` の値を同じPowerShellで実行します。ファイル名の入力は不要です。
+- `replayed: true` は同じIDの記録がある状態です。再登録せず、未検証ファイルを残します。
+- `problems` に問題が表示された場合は、対象の入力や記録を確認します。検証後に入力が変わった場合は、もう一度 `validate` で確認します。
+
+## 更新と撤去
+
+- 新版を別の場所に展開し、`$installer` に新版のCLIを指定して `python -B -X utf8 $installer --project $project update` を実行します。別の案件は更新されません。
+- `doctor` で不足を検出したら配布版から `update` で修復します。案件のCLIが動かない場合は配布版から `doctor` を実行できます。編集済みの管理資材は保護されます。変更内容を退避し、対象の管理ファイルを元に戻してから再実行します。
+- `python -B -X utf8 $fieldbook --project $project uninstall` は案件内の管理資材と有効化設定、AGENTS.mdの案内を取り除きます。記録・未検証入力・生成済みHTML・Git設定は残ります。再開時は配布版から `init` を実行します。
 
 ## 普段の会話で使う
 
@@ -123,12 +167,22 @@ Markdownは普段のエディターで開けます。`list` と `show` は保存
 
 ## ダッシュボードで読む
 
+案件を開いたチャットに次の依頼文を貼り付け、案内されたHTMLファイルをブラウザで開きます。記録を追加・更新したら、同じ依頼文で再生成できます。
+
+```text
+この案件のFieldbookのダッシュボードを作って、保存先を教えてください
+```
+
+PowerShellで自分で作成して開く場合は、次の2行を実行します。
+
 ~~~powershell
 python -B -X utf8 $fieldbook --project $project dashboard
 Start-Process (Join-Path $project '.fieldbook/dashboard.html')
 ~~~
 
 HTMLはその時点のCDRを取り込んだ閲覧用ファイルです。記録を追加したら同じコマンドで再生成します。現行・旧CDRの原文と出典を含むため、共有時は中身を確認してください。生成物は通常のGit追跡対象から外れます。
+
+画面上部の「表示設定」で、基調色（16色）、演出（抑制・サイバー）、表示版（通常版・色の細枠版）を切り替えられます。検索条件や選択中の記録はそのままです。
 
 - **CDR一覧**で件名、意図、出典などを検索し、分類や現行・後継ありで絞り込めます。一覧の下で1ページの件数を選び、前後のページに移動できます。
 - **記録日の期間**は、ブラウザのローカル時刻で開始日・終了日を含めて絞り込みます。片側だけの指定も可能です。期間指定中は日時不明の記録を除きます。期間とその他の絞り込みは一覧・時系列・グラフに共通で、ページ送りは一覧だけに適用されます。

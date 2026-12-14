@@ -7,12 +7,13 @@ import contextlib
 import hashlib
 import json
 import msvcrt
-import os
 import re
 import sys
-import tempfile
 from datetime import datetime, timezone
 from pathlib import Path
+
+from fieldbook_install import (apply_plan, current, inspect_install, local_path, plan_install,
+                               write_bytes)
 
 BUNDLE = ".fieldbook"
 SETTINGS = ".enabled.json"
@@ -25,14 +26,6 @@ TOPIC = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
 RECORD_ID = re.compile(r"(?:cdr|memo)-[0-9a-f]{32}")
 OUTCOMES = ("adopted", "declined", "deferred", "unclear")
 CDR_SUBTYPES = ("ADR", "BDR", "DDR")
-SKILL = Path(__file__).resolve().parent / ".agents" / "skills" / "fieldbook" / "SKILL.md"
-
-
-def local_path(path, *, exists=False):
-    resolved = path.resolve(strict=exists)
-    if resolved.drive.upper() != "D:" or resolved != path.absolute():
-        raise ValueError("D: 上の実体パスを指定してください。リンク経由の保存先は使えません")
-    return resolved
 
 
 def child(path):
@@ -67,16 +60,7 @@ def json_value(raw):
 
 
 def atomic_write(path, text):
-    path = child(path)
-    fd, temporary = tempfile.mkstemp(dir=path.parent, prefix=".fieldbook-write-")
-    try:
-        with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as stream:
-            stream.write(text)
-            stream.flush()
-            os.fsync(stream.fileno())
-        os.replace(temporary, path)
-    finally:
-        Path(temporary).unlink(missing_ok=True)
+    write_bytes(path, text.encode("utf-8"))
 
 
 @contextlib.contextmanager
@@ -94,20 +78,17 @@ def locked(bundle):
             msvcrt.locking(lock.fileno(), msvcrt.LK_UNLCK, 1)
 
 
-def skill_instruction(project):
+def skill_instruction(project, *, previous=False):
     bundle = project / BUNDLE
-    location = SKILL.as_posix()
-    cli = Path(__file__).resolve().as_posix()
+    trigger = ("この案件で会話から決定を拾うときは" if previous else
+               "案件での対話開始時、ターミナルの利用再開時、決定を拾うときは")
     return (
         f"{START}\n"
         "## Fieldbookの会話記録\n\n"
-        f"この案件で会話から決定を拾うときは、まず `{bundle.name}/.skill.md` にある案内を読む。\n"
+        f"{trigger}、まず `{bundle.name}/.skill.md` にある案内を読む。\n"
         "本人が後続作業に影響する判断をしたターンに、Fieldbookスキルの記録手順を実行する。\n"
         "案内がこの端末にあるときに使用する。\n"
         f"{END}"
-    ), (
-        f"Fieldbookの手順を `{location}` から読む。\n\n"
-        f"CLI は `{cli}` を使う。\n"
     )
 
 
@@ -119,40 +100,80 @@ def set_tracking(bundle, tracking):
     atomic_write(ignore, TRACKED if tracking else PRIVATE)
 
 
-def initialize(project, bundle):
-    instructions = child(project / "AGENTS.md")
-    marker = child(bundle / SETTINGS)
-    block, pointer = skill_instruction(project)
-    existing = instructions.read_text(encoding="utf-8-sig") if instructions.exists() else ""
-    installed = START in existing or END in existing
-    if installed and (existing.count(START) != 1 or existing.count(END) != 1 or block not in existing):
-        raise ValueError("AGENTS.md の既存のFieldbook案内を確認してください")
-    if not SKILL.is_file():
-        raise ValueError("配布元の fieldbook/SKILL.md が見つかりません")
+def instructions_plan(project, remove=False):
+    raw = current(project / "AGENTS.md")
+    new_block = skill_instruction(project)
+    block = new_block
+    text = (raw or b"").decode("utf-8-sig").replace("\r\n", "\n")
+    newline = b"\r\n" if raw and b"\r\n" in raw else b"\n"
+    if START in text or END in text:
+        if block not in text:
+            block = skill_instruction(project, previous=True)
+        if text.count(START) != 1 or text.count(END) != 1 or block not in text:
+            raise ValueError("AGENTS.md の既存のFieldbook案内を確認してください")
+        if remove or block != new_block:
+            # Preserve everything outside the managed block, including any later additions.
+            pattern = re.compile(b"\r?\n".join(re.escape(line.encode()) for line in block.splitlines()))
+            match = pattern.search(raw)
+            if not match:
+                raise ValueError("AGENTS.md の案内を確認してください")
+            before, after = raw[:match.start()], raw[match.end():]
+            if not remove:
+                return {"AGENTS.md": before + new_block.encode().replace(b"\n", newline) + after}
+            if before.endswith(b"\r\n\r\n"):
+                before = before[:-4]
+            elif before.endswith(b"\n\n"):
+                before = before[:-2]
+            if not after.strip():
+                after = b""
+            return {"AGENTS.md": before + after}
+        return {}
+    if remove:
+        return {}
+    content = (raw + newline * 2 if raw is not None else b"") + block.encode().replace(b"\n", newline) + newline
+    return {"AGENTS.md": content}
 
-    bundle.mkdir(exist_ok=True)
+
+def initialize(project, bundle, command):
+    if command == "init":
+        bundle.mkdir(exist_ok=True)
+    else:
+        require_enabled(project, bundle)
     with locked(bundle):
-        if not child(bundle / ".gitignore").exists():
-            set_tracking(bundle, False)
-        for name in ("decisions", ".memos"):
-            child(bundle / name).mkdir(exist_ok=True)
-        index = child(bundle / "index.md")
-        if not index.exists():
-            atomic_write(index, INDEX)
-        atomic_write(bundle / ".skill.md", pointer)
-        # The state marker is written last so an interrupted setup can be retried.
-        if not installed:
-            if instructions.exists():
-                raw = instructions.read_bytes()
-                if raw.decode("utf-8-sig").replace("\r\n", "\n") != existing:
-                    raise ValueError("セットアップ中に AGENTS.md が変更されました")
-                newline = b"\r\n" if b"\r\n" in raw else b"\n"
-                appended = raw + newline * 2 + block.encode("utf-8").replace(b"\n", newline) + newline
-                atomic_write(instructions, appended.decode("utf-8"))
-            else:
-                atomic_write(instructions, block + "\n")
-        if not marker.exists():
-            atomic_write(marker, json.dumps({"project": str(project)}, ensure_ascii=False) + "\n")
+        if command != "init":
+            require_enabled(project, bundle)
+        remove = command == "uninstall"
+        instructions = instructions_plan(project, remove)
+        files, recovery = plan_install(project, remove)
+        if not remove:
+            if current(bundle / ".gitignore") is None:
+                files[f"{BUNDLE}/.gitignore"] = PRIVATE.encode()
+            for name in ("decisions", ".memos", ".pending"):
+                child(bundle / name).mkdir(exist_ok=True)
+            index = child(bundle / "index.md")
+            if not index.exists():
+                files[f"{BUNDLE}/index.md"] = INDEX.encode()
+        files.update(instructions)
+        files[f"{BUNDLE}/{SETTINGS}"] = None if remove else (json.dumps({"project": str(project)}) + "\n").encode()
+        apply_plan(project, files)
+        return recovery
+
+
+def diagnose(project, bundle):
+    _, problems = inspect_install(project)
+    try:
+        require_enabled(project, bundle)
+        if instructions_plan(project):
+            problems.append("AGENTS.md に案内がありません")
+    except ValueError as error:
+        problems.append(str(error))
+    for name in ("decisions", ".memos", ".pending"):
+        if not child(bundle / name).is_dir():
+            problems.append("不足: " + name)
+    for name in ("index.md", ".gitignore"):
+        if not child(bundle / name).is_file():
+            problems.append("不足: " + name)
+    return {"status": "error" if problems else "ok", "problems": problems}
 
 
 def require_enabled(project, bundle):
@@ -338,7 +359,7 @@ def render_intents(intents, sources, cdr_id):
     return "".join(body)
 
 
-def publish(project, bundle, data):
+def publish(project, bundle, data, *, preview=False):
     data = as_object(data, ("topic", "title", "summary", "outcome", "turns", "decision"),
                      ("reason", "intent", "intents", "applies_when", "supersedes", "subtype", "inherits"))
     topic = as_text(data["topic"], "論点 ID")
@@ -432,7 +453,8 @@ def publish(project, bundle, data):
     for ref, entry in sources.items():
         plain = f"[出典ファイル]({ref})" if ref.startswith("file:///") else md_literal(ref)
         body += f"[^{entry['id']}]: {plain}\n"
-    atomic_write(path, frontmatter(meta) + body)
+    if not preview:
+        atomic_write(path, frontmatter(meta) + body)
     return {"id": record_id, "status": status, "path": str(path), "resolved_memo": resolved_memo}
 
 
@@ -460,11 +482,150 @@ def list_records(bundle, topic=None, identifier=None):
     return result[0] if identifier else result
 
 
+def check_document(path, cdr):
+    from fieldbook_dashboard import EVIDENCE, INTESIA_BLOCK, UNESCAPE
+
+    meta, body, _ = read_document(path)
+    if not RECORD_ID.fullmatch(path.stem) or not path.stem.startswith("cdr-" if cdr else "memo-"):
+        raise ValueError("ファイル名が不正です")
+    if meta["type"] != ("CDR" if cdr else "Fieldbook Memo") or not TOPIC.fullmatch(meta["x-fieldbook-topic"]):
+        raise ValueError("記録種別または論点が不正です")
+    as_text(meta["title"], "件名")
+    status = meta["x-fieldbook-status"]
+    outcome = meta["x-fieldbook-outcome"]
+    expected = "decision" if cdr else "decision-unclear" if outcome == "unclear" else "intent-missing"
+    if outcome not in OUTCOMES or status != expected or (cdr and outcome == "unclear"):
+        raise ValueError("採否と状態が一致しません")
+    if "subtype" in meta and (not cdr or meta["subtype"] not in CDR_SUBTYPES):
+        raise ValueError("分類が不正です")
+    sources = {entry["id"]: as_text(entry["resource"], "出典") for entry in meta["sources"]}
+    if len(sources) != len(meta["sources"]) or not sources:
+        raise ValueError("出典が空または重複しています")
+    decision = re.search(r"^## 判断の根拠発言\n\n", body, re.M)
+    if not decision or not EVIDENCE.match(body, decision.end()):
+        raise ValueError("判断の引用がありません")
+    for ref in re.findall(r"^出典 \[\^([^\]]+)\]$", body, re.M):
+        if ref not in sources:
+            raise ValueError("出典IDが一致しません")
+    section = re.search(r"^## 意図\n(.*?)(?=^## |\Z)", body, re.M | re.S)
+    if not section:
+        raise ValueError("意図の節がありません")
+    if not cdr:
+        if "```yaml" in section[1]:
+            raise ValueError("メモに確定用YAMLがあります")
+        if status == "intent-missing" and section[1].strip() != "確認待ち":
+            raise ValueError("メモの意図と状態が一致しません")
+        return False
+    block = INTESIA_BLOCK.search(section[1])
+    if not block:
+        if "```" in section[1] or not EVIDENCE.search(section[1]):
+            raise ValueError("Intesiaまたは意図の引用が不正です")
+        return True  # Pre-YAML records remain readable, never silently upgrade them.
+
+    # Compare the complete generated YAML to the quotes, including optional fields.
+    fields = {label: name for name, label in INTESIA_LABELS.items()}
+    intents = []
+    end = 0
+    for quote in EVIDENCE.finditer(section[1][:block.start()]):
+        label = re.search(r"^\*\*(.+)\*\*$", section[1][end:quote.start()], re.M)
+        end = quote.end()
+        if not label:
+            intents.append({})
+        key = fields[label[1]] if label else "intent"
+        value = UNESCAPE.sub(r"\1", "\n".join(line[2:] for line in quote[1].splitlines()))
+        if not intents or key in intents[-1] or not value.strip():
+            raise ValueError("意図の引用が不正です")
+        intents[-1][key] = (quote[2], value)
+    if not intents:
+        raise ValueError("意図の根拠がありません")
+    canonical = render_intents(intents, {k: {"id": k} for k in sources}, path.stem)
+    if canonical.strip() != ("## 意図\n" + section[1]).strip():
+        raise ValueError("IntesiaのID・値・出典と引用が一致しません")
+    return False
+
+
+PENDING_NAME = re.compile(r"[a-z0-9][a-z0-9-]{0,99}\.md")
+
+
+def validate_records(project, bundle, apply, expected_hash=None):
+    problems, legacy, drafts = [], [], []
+    count = 0
+    for folder in ("decisions", ".memos"):
+        directory = child(bundle / folder)
+        if not directory.is_dir():
+            problems.append("不足: " + folder)
+            continue
+        for path in sorted(directory.glob("*.md")):
+            try:
+                if check_document(path, folder == "decisions"):
+                    legacy.append(path.name)
+                count += 1
+            except (ValueError, KeyError, TypeError, OSError) as error:
+                problems.append(f"{path.name}: {error}")
+    pending = child(bundle / ".pending")
+    if apply is not None and not PENDING_NAME.fullmatch(apply):
+        raise ValueError("未検証ファイルの名前だけを指定してください")
+    if not pending.is_dir():
+        problems.append(".pending がありません。配布版から init してください")
+    if not problems:
+        paths = [pending / apply] if apply else sorted(pending.glob("*.md"))
+        for path in paths:
+            try:
+                if not child(path).is_file():
+                    raise ValueError("未検証ファイルがありません。validate で現在の一覧を確認してください")
+                raw = path.read_bytes()
+                if len(raw) > 1_048_576:
+                    raise ValueError("入力が上限を超えました")
+                fingerprint = hashlib.sha256(raw).hexdigest()
+                if expected_hash and expected_hash != fingerprint:
+                    raise ValueError("検証後に入力が変わりました。validate からやり直してください")
+                text = raw.decode("utf-8-sig").replace("\r\n", "\n").strip()
+                match = re.fullmatch(r"# Fieldbook 未検証\n\n```json\n(.+)\n```", text, re.S)
+                if not match or not PENDING_NAME.fullmatch(path.name):
+                    raise ValueError("未検証Markdownの形式またはファイル名を確認してください")
+                data = json_value(match[1])
+                result = publish(project, bundle, data, preview=not apply)
+                if apply and not result.get("replayed"):
+                    if path.read_bytes() != raw:
+                        raise ValueError("処理中に入力が変更されたため未検証ファイルを残しました")
+                    path.unlink()
+                draft = {"file": path.name, "topic": data["topic"], "title": data["title"],
+                         "id": result["id"], "status": result["status"],
+                         "replayed": result.get("replayed", False)}
+                if not apply and not draft["replayed"]:
+                    draft["apply_command"] = (
+                        f"python -B -X utf8 $fieldbook --project $project validate "
+                        f"--apply {path.name} --sha256 {fingerprint}"
+                    )
+                drafts.append(draft)
+            except (ValueError, KeyError, TypeError, OSError) as error:
+                problems.append(f"{path.name}: {error}")
+    status = "error" if problems else "applied" if apply else "ok"
+    if problems:
+        message = "problems の項目を確認してください。エラーのある入力は取り込んでいません。"
+    elif not drafts:
+        message = "未検証の入力はありません。追加操作は不要です。"
+    elif apply and not drafts[0]["replayed"]:
+        message = "取り込みました。validate で残りの入力を確認できます。"
+    elif all(item["replayed"] for item in drafts):
+        message = "登録済みのIDです。重複登録せず入力を残しました。"
+        if apply:
+            status = "replayed"
+    else:
+        message = "本人の元発言と照合できた入力だけ、apply_command で取り込めます。"
+    return {"status": status, "checked": count, "legacy": legacy, "drafts": drafts,
+            "problems": problems, "message": message}
+
+
 def main():
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("--project", type=Path, required=True)
     commands = cli.add_subparsers(dest="command", required=True)
-    commands.add_parser("init")
+    for command in ("init", "update", "uninstall", "doctor"):
+        commands.add_parser(command)
+    validate = commands.add_parser("validate")
+    validate.add_argument("--apply", metavar="NAME.md", help="指定した未検証の入力1件を検証して保存")
+    validate.add_argument("--sha256", help="検証時と同じ入力だけを取り込む")
     tracking = commands.add_parser("git-tracking")
     tracking.add_argument("mode", choices=("on", "off"))
     commands.add_parser("capture")
@@ -474,18 +635,34 @@ def main():
     show.add_argument("id")
     commands.add_parser("dashboard", help="案件のCDRから閲覧用HTMLを生成")
     args = cli.parse_args()
+    if args.command == "validate" and args.sha256 is not None:
+        if not args.apply or not re.fullmatch(r"[0-9a-f]{64}", args.sha256):
+            cli.error("--sha256 は --apply と検証結果のハッシュを指定してください")
 
     try:
         project = local_path(args.project, exists=True)
         if not project.is_dir() or project == project.parent:
             raise ValueError("特定の案件フォルダを指定してください")
         bundle = child(project / BUNDLE)
-        if args.command == "init":
-            initialize(project, bundle)
-            result = {"status": "enabled", "path": str(bundle)}
+        if args.command == "doctor":
+            result = diagnose(project, bundle)
+        elif args.command in ("init", "update", "uninstall"):
+            recovery = initialize(project, bundle, args.command)
+            status = {"init": "enabled", "update": "updated", "uninstall": "uninstalled"}
+            result = {"status": status[args.command], "path": str(bundle)}
+            if recovery:
+                reused = sum(action == "reused" for action in recovery.values())
+                result["recovery"] = recovery
+                result["message"] = (
+                    f"残存資材を確認して再設定しました。再利用 {reused} 件、更新 {len(recovery)-reused} 件。"
+                    "削除済みの記録は復元されません。"
+                )
         else:
             require_enabled(project, bundle)
-            if args.command == "capture":
+            if args.command == "validate":
+                with locked(bundle):
+                    result = validate_records(project, bundle, args.apply, args.sha256)
+            elif args.command == "capture":
                 raw = sys.stdin.buffer.read(1_048_577)
                 if len(raw) > 1_048_576:
                     raise ValueError("会話入力が上限を超えました")
@@ -513,6 +690,8 @@ def main():
             else:
                 result = list_records(bundle, identifier=args.id)
         print(json.dumps(result, ensure_ascii=False))
+        if isinstance(result, dict) and result.get("status") == "error":
+            cli.exit(1)
     except (OSError, UnicodeError, ValueError) as error:
         cli.exit(1, f"{error}\n")
 

@@ -4,7 +4,7 @@
 
 ヘッダーとタブには原本のSVGを埋め込みます。タブ用に [favicon.ico](../docs/assets/brand/favicon.ico) も埋め込みます。紋章を更新したら、案件ごとに dashboard コマンドでHTMLを再生成してください。
 
-`fieldbook_cdr.py dashboard` はこのフォルダのHTML・CSS・JSとArchifyの図を単一HTMLに埋め込みます。基調色は html-ui-template の `theme.css` と `theme-picker.js` を使用しています。
+`fieldbook_cdr.py dashboard` はこのフォルダのHTML・CSS・JSとArchifyの図を単一HTMLに埋め込みます。表示設定の更新時は html-ui-template の `theme.css` と `color-outline.css` を順に連結して `theme.css` に、`theme-picker.js` と `design-edition.js` を順に連結して `theme-picker.js` に保存します。Fieldbook固有の配色と配置は `dashboard.css` にあります。
 
 `successor.sequence.html` は Archify `44781293f38728baf04dbad33ce1a0cef8c39cca` の生成物です。後継関係の両端にある具体的な判断は、ダッシュボードが図の上に表示します。図を修正するときは `successor.sequence.json` を編集し、対応するArchifyで再生成します。
 
